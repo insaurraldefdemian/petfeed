@@ -8,7 +8,7 @@ import {
   WifiOff,
 } from 'lucide-react';
 import {DEMO_SCENARIOS} from '../data/mockFeederData';
-import {EstadoDispensador, NavSection} from '../types/feeder';
+import {EstadoDispensador, FuenteDatos, NavSection} from '../types/feeder';
 
 interface LayoutShellProps {
   activeSection: NavSection;
@@ -16,8 +16,12 @@ interface LayoutShellProps {
   nombreDispositivo: string;
   idDispositivo: string;
   estadoWifi: 'Conectado' | 'Desconectado';
+  fuenteDatos: FuenteDatos;
+  onCambiarFuenteDatos: (fuente: FuenteDatos) => void;
   escenarioActual: EstadoDispensador;
   onCambiarEscenario: (escenario: EstadoDispensador) => void;
+  onRecargarSupabase: () => void;
+  cargandoSupabase: boolean;
   children: React.ReactNode;
 }
 
@@ -38,8 +42,12 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
   nombreDispositivo,
   idDispositivo,
   estadoWifi,
+  fuenteDatos,
+  onCambiarFuenteDatos,
   escenarioActual,
   onCambiarEscenario,
+  onRecargarSupabase,
+  cargandoSupabase,
   children,
 }) => {
   const conectado = estadoWifi === 'Conectado';
@@ -126,28 +134,71 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
           })}
         </nav>
 
-        {/* Discreet demo scenario selector for previewing all 6 ESP32 states */}
-        <div className="p-4 border-t border-[#EEF1EC] bg-[#FAFBF9]">
-          <label
-            htmlFor="desktop-demo-scenario"
-            className="block text-xs font-semibold text-[#5C635D] mb-1.5"
-          >
-            Simulador de estado (datos de prueba)
-          </label>
-          <select
-            id="desktop-demo-scenario"
-            value={escenarioActual}
-            onChange={(e) =>
-              onCambiarEscenario(e.target.value as EstadoDispensador)
-            }
-            className="w-full rounded-lg border border-[#DCE1DA] bg-white px-2.5 py-2 text-xs font-medium text-[#1C2620] focus:outline-none focus:ring-2 focus:ring-[#224934]/30"
-          >
-            {DEMO_SCENARIOS.map((sc) => (
-              <option key={sc.id} value={sc.id}>
-                {sc.etiqueta}
-              </option>
-            ))}
-          </select>
+        {/* Fuente de datos: Supabase real o Simulador de prueba */}
+        <div className="p-4 border-t border-[#EEF1EC] bg-[#FAFBF9] space-y-3">
+          <div>
+            <span className="block text-xs font-semibold text-[#5C635D] mb-1.5">
+              Origen de datos
+            </span>
+            <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-[#EAEFEA]">
+              <button
+                type="button"
+                onClick={() => onCambiarFuenteDatos('supabase')}
+                className={`py-1.5 px-2 rounded-md text-xs font-semibold transition-colors ${
+                  fuenteDatos === 'supabase'
+                    ? 'bg-white text-[#224934] shadow-xs'
+                    : 'text-[#5C635D] hover:text-[#1C2620]'
+                }`}
+              >
+                Supabase
+              </button>
+              <button
+                type="button"
+                onClick={() => onCambiarFuenteDatos('simulador')}
+                className={`py-1.5 px-2 rounded-md text-xs font-semibold transition-colors ${
+                  fuenteDatos === 'simulador'
+                    ? 'bg-white text-[#224934] shadow-xs'
+                    : 'text-[#5C635D] hover:text-[#1C2620]'
+                }`}
+              >
+                Simulador
+              </button>
+            </div>
+          </div>
+
+          {fuenteDatos === 'simulador' ? (
+            <div>
+              <label
+                htmlFor="desktop-demo-scenario"
+                className="block text-xs font-semibold text-[#5C635D] mb-1.5"
+              >
+                Simulador de estado (datos de prueba)
+              </label>
+              <select
+                id="desktop-demo-scenario"
+                value={escenarioActual}
+                onChange={(e) =>
+                  onCambiarEscenario(e.target.value as EstadoDispensador)
+                }
+                className="w-full rounded-lg border border-[#DCE1DA] bg-white px-2.5 py-2 text-xs font-medium text-[#1C2620] focus:outline-none focus:ring-2 focus:ring-[#224934]/30"
+              >
+                {DEMO_SCENARIOS.map((sc) => (
+                  <option key={sc.id} value={sc.id}>
+                    {sc.etiqueta}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={onRecargarSupabase}
+              disabled={cargandoSupabase}
+              className="w-full min-h-[38px] rounded-lg border border-[#DCE1DA] bg-white px-3 py-1.5 text-xs font-semibold text-[#224934] hover:bg-[#EDF2EE] disabled:opacity-50 transition-colors"
+            >
+              {cargandoSupabase ? 'Actualizando...' : 'Actualizar desde Supabase'}
+            </button>
+          )}
         </div>
       </aside>
 

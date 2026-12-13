@@ -9,13 +9,56 @@ import {
   Wifi,
   WifiOff,
 } from 'lucide-react';
-import {EstadoComederoESP32} from '../types/feeder';
+import {SupabaseStatusState} from '../components/SupabaseStatusState';
+import {EstadoComederoESP32, FuenteDatos} from '../types/feeder';
 
 interface SystemScreenProps {
-  estado: EstadoComederoESP32;
+  estado: EstadoComederoESP32 | null;
+  fuenteDatos: FuenteDatos;
+  cargandoSupabase: boolean;
+  errorSupabase: string | null;
+  sinDatosSupabase: boolean;
+  onRecargarSupabase: () => void;
+  onUsarSimulador: () => void;
 }
 
-export const SystemScreen: React.FC<SystemScreenProps> = ({estado}) => {
+export const SystemScreen: React.FC<SystemScreenProps> = ({
+  estado,
+  fuenteDatos,
+  cargandoSupabase,
+  errorSupabase,
+  sinDatosSupabase,
+  onRecargarSupabase,
+  onUsarSimulador,
+}) => {
+  if (
+    fuenteDatos === 'supabase' &&
+    (cargandoSupabase || errorSupabase || sinDatosSupabase || !estado)
+  ) {
+    return (
+      <div className="space-y-5">
+        <header>
+          <h1 className="font-display text-2xl sm:text-[26px] font-bold text-[#1C2620] tracking-tight">
+            Estado técnico del sistema
+          </h1>
+          <p className="text-sm text-[#6B746D] mt-0.5">
+            Diagnóstico de sensores, motor, red local ESP32 e indicadores físicos
+          </p>
+        </header>
+
+        <SupabaseStatusState
+          cargando={cargandoSupabase}
+          error={errorSupabase}
+          sinDatos={sinDatosSupabase}
+          onReintentar={onRecargarSupabase}
+          onUsarSimulador={onUsarSimulador}
+        />
+      </div>
+    );
+  }
+
+  if (!estado) return null;
+
   const balanzaOk = estado.estadoBalanza === 'Operativa';
   const ultrasonicoOk = estado.estadoSensorUltrasonico === 'Operativo';
   const motorOk = estado.estadoMotor !== 'Error';

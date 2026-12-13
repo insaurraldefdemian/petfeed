@@ -87,3 +87,24 @@ export interface EscenarioDemo {
   etiqueta: string;
   estado: EstadoComederoESP32;
 }
+
+export type FuenteDatos = 'supabase' | 'simulador';
+
+export type EstadoComederoSupabase =
+  | 'LISTO'
+  | 'ESPERANDO'
+  | 'TOLVA VACIA'
+  | 'ERROR BALANZA';
+
+export interface RegistroComederoRow {
+  id: string;
+  dispositivo_id: string;
+  peso_plato_g: number | null;
+  estado: EstadoComederoSupabase;
+  porciones_servidas: number;
+  distancia_cm?: number | null;
+  mascota_detectada?: boolean | null;
+  observacion?: string | null;
+  created_at: string;
+}
+

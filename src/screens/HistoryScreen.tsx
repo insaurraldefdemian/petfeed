@@ -1,13 +1,21 @@
 import React, {useMemo, useState} from 'react';
 import {ActivityChart} from '../components/ActivityChart';
+import {SupabaseStatusState} from '../components/SupabaseStatusState';
 import {
   EstadoComederoESP32,
   FiltroHistorial,
+  FuenteDatos,
 } from '../types/feeder';
 import {getCategoriaEventoEstilo} from '../utils/feederStatus';
 
 interface HistoryScreenProps {
-  estado: EstadoComederoESP32;
+  estado: EstadoComederoESP32 | null;
+  fuenteDatos: FuenteDatos;
+  cargandoSupabase: boolean;
+  errorSupabase: string | null;
+  sinDatosSupabase: boolean;
+  onRecargarSupabase: () => void;
+  onUsarSimulador: () => void;
 }
 
 const FILTROS: Array<{id: FiltroHistorial; label: string}> = [
@@ -18,10 +26,19 @@ const FILTROS: Array<{id: FiltroHistorial; label: string}> = [
   {id: 'errores', label: 'Errores'},
 ];
 
-export const HistoryScreen: React.FC<HistoryScreenProps> = ({estado}) => {
+export const HistoryScreen: React.FC<HistoryScreenProps> = ({
+  estado,
+  fuenteDatos,
+  cargandoSupabase,
+  errorSupabase,
+  sinDatosSupabase,
+  onRecargarSupabase,
+  onUsarSimulador,
+}) => {
   const [filtro, setFiltro] = useState<FiltroHistorial>('todos');
 
   const eventosFiltrados = useMemo(() => {
+    if (!estado) return [];
     switch (filtro) {
       case 'todos':
         return estado.historialEventos;
@@ -38,7 +55,32 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({estado}) => {
       case 'errores':
         return estado.historialEventos.filter((e) => e.categoria === 'error');
     }
-  }, [estado.historialEventos, filtro]);
+  }, [estado, filtro]);
+
+  if (fuenteDatos === 'supabase' && (cargandoSupabase || errorSupabase || sinDatosSupabase || !estado)) {
+    return (
+      <div className="space-y-5">
+        <header>
+          <h1 className="font-display text-2xl sm:text-[26px] font-bold text-[#1C2620] tracking-tight">
+            Historial de actividad
+          </h1>
+          <p className="text-sm text-[#6B746D] mt-0.5">
+            Registro de porciones servidas, detecciones y eventos del comedero
+          </p>
+        </header>
+
+        <SupabaseStatusState
+          cargando={cargandoSupabase}
+          error={errorSupabase}
+          sinDatos={sinDatosSupabase}
+          onReintentar={onRecargarSupabase}
+          onUsarSimulador={onUsarSimulador}
+        />
+      </div>
+    );
+  }
+
+  if (!estado) return null;
 
   const intentosFallidos = Math.max(
     0,

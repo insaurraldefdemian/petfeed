@@ -13,11 +13,13 @@ import {
   Wifi,
   WifiOff,
 } from 'lucide-react';
+import {SupabaseStatusState} from '../components/SupabaseStatusState';
 import {DEMO_SCENARIOS} from '../data/mockFeederData';
 import {
   ConfiguracionComedero,
   EstadoComederoESP32,
   EstadoDispensador,
+  FuenteDatos,
 } from '../types/feeder';
 import {
   getCategoriaEventoEstilo,
@@ -25,10 +27,16 @@ import {
 } from '../utils/feederStatus';
 
 interface HomeScreenProps {
-  estado: EstadoComederoESP32;
+  estado: EstadoComederoESP32 | null;
   config: ConfiguracionComedero;
+  fuenteDatos: FuenteDatos;
+  onCambiarFuenteDatos: (fuente: FuenteDatos) => void;
   escenarioActual: EstadoDispensador;
   onCambiarEscenario: (escenario: EstadoDispensador) => void;
+  cargandoSupabase: boolean;
+  errorSupabase: string | null;
+  sinDatosSupabase: boolean;
+  onRecargarSupabase: () => void;
   onVerHistorial: () => void;
 }
 
@@ -56,12 +64,118 @@ function EstadoIcono({estado}: {estado: EstadoDispensador}) {
 export const HomeScreen: React.FC<HomeScreenProps> = ({
   estado,
   config,
+  fuenteDatos,
+  onCambiarFuenteDatos,
   escenarioActual,
   onCambiarEscenario,
+  cargandoSupabase,
+  errorSupabase,
+  sinDatosSupabase,
+  onRecargarSupabase,
   onVerHistorial,
 }) => {
   const [heroImgError, setHeroImgError] = useState(false);
   const [petImgError, setPetImgError] = useState(false);
+
+  const mobileSourceSelector = (
+    <section className="lg:hidden bg-[#F0F2ED] border border-[#DCE1DA] rounded-2xl p-4 space-y-3">
+      <div>
+        <span className="block text-xs font-semibold text-[#49524B] mb-1.5">
+          Origen de datos
+        </span>
+        <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#E3E7E0]">
+          <button
+            type="button"
+            onClick={() => onCambiarFuenteDatos('supabase')}
+            className={`min-h-[40px] px-3 rounded-lg text-xs font-semibold transition-colors ${
+              fuenteDatos === 'supabase'
+                ? 'bg-white text-[#224934] shadow-xs'
+                : 'text-[#5C635D] hover:text-[#1C2620]'
+            }`}
+          >
+            Supabase
+          </button>
+          <button
+            type="button"
+            onClick={() => onCambiarFuenteDatos('simulador')}
+            className={`min-h-[40px] px-3 rounded-lg text-xs font-semibold transition-colors ${
+              fuenteDatos === 'simulador'
+                ? 'bg-white text-[#224934] shadow-xs'
+                : 'text-[#5C635D] hover:text-[#1C2620]'
+            }`}
+          >
+            Simulador
+          </button>
+        </div>
+      </div>
+
+      {fuenteDatos === 'simulador' ? (
+        <div>
+          <label
+            htmlFor="mobile-demo-scenario"
+            className="block text-xs font-semibold text-[#49524B] mb-1.5"
+          >
+            Simulador de estado (datos de prueba)
+          </label>
+          <select
+            id="mobile-demo-scenario"
+            value={escenarioActual}
+            onChange={(e) =>
+              onCambiarEscenario(e.target.value as EstadoDispensador)
+            }
+            className="w-full min-h-[44px] rounded-xl border border-[#DCE1DA] bg-white px-3 py-2 text-sm font-medium text-[#1C2620] focus:outline-none focus:ring-2 focus:ring-[#224934]/30"
+          >
+            {DEMO_SCENARIOS.map((sc) => (
+              <option key={sc.id} value={sc.id}>
+                {sc.etiqueta}
+              </option>
+            ))}
+          </select>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={onRecargarSupabase}
+          disabled={cargandoSupabase}
+          className="w-full min-h-[44px] rounded-xl border border-[#DCE1DA] bg-white px-3 py-2 text-sm font-semibold text-[#224934] hover:bg-[#EDF2EE] disabled:opacity-50 transition-colors"
+        >
+          {cargandoSupabase ? 'Actualizando...' : 'Actualizar desde Supabase'}
+        </button>
+      )}
+    </section>
+  );
+
+  if (
+    fuenteDatos === 'supabase' &&
+    (cargandoSupabase || errorSupabase || sinDatosSupabase || !estado)
+  ) {
+    return (
+      <div className="space-y-5">
+        <header>
+          <h1 className="font-display text-2xl sm:text-[26px] font-bold text-[#1C2620] tracking-tight text-balance">
+            Comedero Cocina
+          </h1>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs sm:text-sm text-[#6B746D] mt-0.5">
+            <span>PetFeed</span>
+            <span aria-hidden="true">·</span>
+            <span>Datos en vivo desde Supabase</span>
+          </div>
+        </header>
+
+        <SupabaseStatusState
+          cargando={cargandoSupabase}
+          error={errorSupabase}
+          sinDatos={sinDatosSupabase}
+          onReintentar={onRecargarSupabase}
+          onUsarSimulador={() => onCambiarFuenteDatos('simulador')}
+        />
+
+        {mobileSourceSelector}
+      </div>
+    );
+  }
+
+  if (!estado) return null;
 
   const infoEstado = getEstadoDispensadorInfo(
     estado.estadoDispensador,
@@ -469,29 +583,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         </ul>
       </section>
 
-      {/* Mobile demo scenario selector (desktop uses sidebar footer) */}
-      <section className="lg:hidden bg-[#F0F2ED] border border-[#DCE1DA] rounded-2xl p-4">
-        <label
-          htmlFor="mobile-demo-scenario"
-          className="block text-xs font-semibold text-[#49524B] mb-1.5"
-        >
-          Simulador de estado (datos de prueba)
-        </label>
-        <select
-          id="mobile-demo-scenario"
-          value={escenarioActual}
-          onChange={(e) =>
-            onCambiarEscenario(e.target.value as EstadoDispensador)
-          }
-          className="w-full min-h-[44px] rounded-xl border border-[#DCE1DA] bg-white px-3 py-2 text-sm font-medium text-[#1C2620] focus:outline-none focus:ring-2 focus:ring-[#224934]/30"
-        >
-          {DEMO_SCENARIOS.map((sc) => (
-            <option key={sc.id} value={sc.id}>
-              {sc.etiqueta}
-            </option>
-          ))}
-        </select>
-      </section>
+      {/* Mobile data source & demo scenario selector */}
+      {mobileSourceSelector}
     </div>
   );
 };
