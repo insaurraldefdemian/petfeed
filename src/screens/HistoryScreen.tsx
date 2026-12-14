@@ -57,7 +57,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
     }
   }, [estado, filtro]);
 
-  if (fuenteDatos === 'supabase' && (cargandoSupabase || errorSupabase || sinDatosSupabase || !estado)) {
+  if (fuenteDatos === 'supabase' && !estado) {
     return (
       <div className="space-y-5">
         <header>
@@ -97,6 +97,15 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
           Registro de porciones servidas, detecciones y eventos del comedero
         </p>
       </header>
+
+      {fuenteDatos === 'supabase' && errorSupabase && (
+        <div
+          role="alert"
+          className="rounded-xl bg-[#FFF8F8] border border-[#F1BABA] px-4 py-3 text-xs sm:text-sm text-[#9F2929]"
+        >
+          Error temporal de conexión con Supabase ({errorSupabase}). Reintentando automáticamente cada 2 s.
+        </div>
+      )}
 
       {/* A. Resumen */}
       <section className="grid grid-cols-3 gap-3 sm:gap-4">

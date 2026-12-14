@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import {useCallback, useEffect, useState} from 'react';
+import {useCallback, useEffect, useRef, useState} from 'react';
 import {LayoutShell} from './components/LayoutShell';
 import {DEFAULT_CONFIG, DEMO_SCENARIOS} from './data/mockFeederData';
 import {isSupabaseConfigured} from './lib/supabaseClient';
@@ -17,8 +17,8 @@ import {
   guardarConfiguracion,
   obtenerConfiguracion,
   obtenerEstadoComedero,
+  obtenerEstadoSimulador,
 } from './services/esp32Api';
-import {obtenerDatosComederoSupabase} from './services/supabaseFeederService';
 import {
   ConfiguracionComedero,
   EstadoComederoESP32,
@@ -26,6 +26,8 @@ import {
   FuenteDatos,
   NavSection,
 } from './types/feeder';
+
+const POLLING_INTERVAL_MS = 2000;
 
 export default function App() {
   const [activeSection, setActiveSection] = useState<NavSection>('inicio');
@@ -40,9 +42,26 @@ export default function App() {
   const [estadoSupabase, setEstadoSupabase] =
     useState<EstadoComederoESP32 | null>(null);
   const [cargandoSupabase, setCargandoSupabase] = useState<boolean>(false);
+  const [actualizandoManual, setActualizandoManual] = useState<boolean>(false);
   const [errorSupabase, setErrorSupabase] = useState<string | null>(null);
   const [sinDatosSupabase, setSinDatosSupabase] = useState<boolean>(false);
   const [config, setConfig] = useState<ConfiguracionComedero>(DEFAULT_CONFIG);
+
+  const consultaEnCursoRef = useRef<boolean>(false);
+  const estadoSupabaseRef = useRef<EstadoComederoESP32 | null>(null);
+  const fuenteDatosRef = useRef<FuenteDatos>(fuenteDatos);
+  const montadoRef = useRef<boolean>(true);
+
+  useEffect(() => {
+    fuenteDatosRef.current = fuenteDatos;
+  }, [fuenteDatos]);
+
+  useEffect(() => {
+    montadoRef.current = true;
+    return () => {
+      montadoRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     let cancelado = false;
@@ -56,7 +75,7 @@ export default function App() {
 
   useEffect(() => {
     let cancelado = false;
-    obtenerEstadoComedero(escenarioActual).then((nuevoEstado) => {
+    obtenerEstadoSimulador(escenarioActual).then((nuevoEstado) => {
       if (!cancelado) setEstadoSimulador(nuevoEstado);
     });
     return () => {
@@ -64,31 +83,69 @@ export default function App() {
     };
   }, [escenarioActual]);
 
-  const cargarDesdeSupabase = useCallback(async () => {
-    setCargandoSupabase(true);
-    setErrorSupabase(null);
-    setSinDatosSupabase(false);
-    try {
-      const resultado = await obtenerDatosComederoSupabase();
-      setEstadoSupabase(resultado.estado);
-      setSinDatosSupabase(resultado.sinDatos);
-    } catch (err) {
-      const mensaje =
-        err instanceof Error
-          ? err.message
-          : 'Error desconocido al conectar con Supabase.';
-      setEstadoSupabase(null);
-      setErrorSupabase(mensaje);
-    } finally {
-      setCargandoSupabase(false);
-    }
-  }, []);
+  const cargarDesdeSupabase = useCallback(
+    async (opciones?: {manual?: boolean}) => {
+      if (consultaEnCursoRef.current) {
+        return;
+      }
+
+      consultaEnCursoRef.current = true;
+
+      if (!estadoSupabaseRef.current) {
+        setCargandoSupabase(true);
+      }
+      if (opciones?.manual) {
+        setActualizandoManual(true);
+      }
+
+      try {
+        const resultado = await obtenerEstadoComedero();
+        if (!montadoRef.current || fuenteDatosRef.current !== 'supabase') {
+          return;
+        }
+        estadoSupabaseRef.current = resultado.estado;
+        setEstadoSupabase(resultado.estado);
+        setSinDatosSupabase(resultado.sinDatos);
+        setErrorSupabase(null);
+      } catch (err) {
+        if (!montadoRef.current || fuenteDatosRef.current !== 'supabase') {
+          return;
+        }
+        const mensaje =
+          err instanceof Error
+            ? err.message
+            : 'Error desconocido al conectar con Supabase.';
+        setErrorSupabase(mensaje);
+      } finally {
+        consultaEnCursoRef.current = false;
+        if (montadoRef.current) {
+          setCargandoSupabase(false);
+          setActualizandoManual(false);
+        }
+      }
+    },
+    []
+  );
 
   useEffect(() => {
-    if (fuenteDatos === 'supabase') {
-      cargarDesdeSupabase();
+    if (fuenteDatos !== 'supabase') {
+      return;
     }
+
+    cargarDesdeSupabase();
+
+    const intervalId = window.setInterval(() => {
+      cargarDesdeSupabase();
+    }, POLLING_INTERVAL_MS);
+
+    return () => {
+      window.clearInterval(intervalId);
+    };
   }, [fuenteDatos, cargarDesdeSupabase]);
+
+  const handleRecargarManual = useCallback(() => {
+    cargarDesdeSupabase({manual: true});
+  }, [cargarDesdeSupabase]);
 
   const handleGuardarConfig = async (nuevaConfig: ConfiguracionComedero) => {
     const guardada = await guardarConfiguracion(nuevaConfig);
@@ -135,8 +192,8 @@ export default function App() {
       onCambiarFuenteDatos={setFuenteDatos}
       escenarioActual={escenarioActual}
       onCambiarEscenario={setEscenarioActual}
-      onRecargarSupabase={cargarDesdeSupabase}
-      cargandoSupabase={cargandoSupabase}
+      onRecargarSupabase={handleRecargarManual}
+      cargandoSupabase={actualizandoManual}
     >
       {activeSection === 'inicio' && (
         <HomeScreen
@@ -146,10 +203,11 @@ export default function App() {
           onCambiarFuenteDatos={setFuenteDatos}
           escenarioActual={escenarioActual}
           onCambiarEscenario={setEscenarioActual}
-          cargandoSupabase={cargandoSupabase}
+          cargandoSupabase={cargandoSupabase && !estadoSupabase}
+          actualizandoManual={actualizandoManual}
           errorSupabase={errorSupabase}
           sinDatosSupabase={sinDatosSupabase}
-          onRecargarSupabase={cargarDesdeSupabase}
+          onRecargarSupabase={handleRecargarManual}
           onVerHistorial={() => setActiveSection('historial')}
         />
       )}
@@ -158,10 +216,10 @@ export default function App() {
         <HistoryScreen
           estado={estadoActivo}
           fuenteDatos={fuenteDatos}
-          cargandoSupabase={cargandoSupabase}
+          cargandoSupabase={cargandoSupabase && !estadoSupabase}
           errorSupabase={errorSupabase}
           sinDatosSupabase={sinDatosSupabase}
-          onRecargarSupabase={cargarDesdeSupabase}
+          onRecargarSupabase={handleRecargarManual}
           onUsarSimulador={() => setFuenteDatos('simulador')}
         />
       )}
@@ -179,10 +237,10 @@ export default function App() {
         <SystemScreen
           estado={estadoActivo}
           fuenteDatos={fuenteDatos}
-          cargandoSupabase={cargandoSupabase}
+          cargandoSupabase={cargandoSupabase && !estadoSupabase}
           errorSupabase={errorSupabase}
           sinDatosSupabase={sinDatosSupabase}
-          onRecargarSupabase={cargarDesdeSupabase}
+          onRecargarSupabase={handleRecargarManual}
           onUsarSimulador={() => setFuenteDatos('simulador')}
         />
       )}

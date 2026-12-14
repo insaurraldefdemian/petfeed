@@ -34,6 +34,7 @@ interface HomeScreenProps {
   escenarioActual: EstadoDispensador;
   onCambiarEscenario: (escenario: EstadoDispensador) => void;
   cargandoSupabase: boolean;
+  actualizandoManual: boolean;
   errorSupabase: string | null;
   sinDatosSupabase: boolean;
   onRecargarSupabase: () => void;
@@ -69,6 +70,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   escenarioActual,
   onCambiarEscenario,
   cargandoSupabase,
+  actualizandoManual,
   errorSupabase,
   sinDatosSupabase,
   onRecargarSupabase,
@@ -136,19 +138,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         <button
           type="button"
           onClick={onRecargarSupabase}
-          disabled={cargandoSupabase}
+          disabled={actualizandoManual}
           className="w-full min-h-[44px] rounded-xl border border-[#DCE1DA] bg-white px-3 py-2 text-sm font-semibold text-[#224934] hover:bg-[#EDF2EE] disabled:opacity-50 transition-colors"
         >
-          {cargandoSupabase ? 'Actualizando...' : 'Actualizar desde Supabase'}
+          {actualizandoManual ? 'Actualizando...' : 'Actualizar desde Supabase'}
         </button>
       )}
     </section>
   );
 
-  if (
-    fuenteDatos === 'supabase' &&
-    (cargandoSupabase || errorSupabase || sinDatosSupabase || !estado)
-  ) {
+  if (fuenteDatos === 'supabase' && !estado) {
     return (
       <div className="space-y-5">
         <header>
@@ -248,6 +247,17 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           <span>Wi-Fi ESP32: {estado.estadoWifi}</span>
         </div>
       </header>
+
+      {fuenteDatos === 'supabase' && errorSupabase && (
+        <div
+          role="alert"
+          className="rounded-xl bg-[#FFF8F8] border border-[#F1BABA] px-4 py-3 text-xs sm:text-sm text-[#9F2929] flex items-center justify-between gap-3"
+        >
+          <span>
+            Error temporal de conexión con Supabase ({errorSupabase}). Reintentando automáticamente cada 2 s.
+          </span>
+        </div>
+      )}
 
       {/* B. Focal Anchor: General Feeder Status Card */}
       <section

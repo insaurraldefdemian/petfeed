@@ -31,10 +31,7 @@ export const SystemScreen: React.FC<SystemScreenProps> = ({
   onRecargarSupabase,
   onUsarSimulador,
 }) => {
-  if (
-    fuenteDatos === 'supabase' &&
-    (cargandoSupabase || errorSupabase || sinDatosSupabase || !estado)
-  ) {
+  if (fuenteDatos === 'supabase' && !estado) {
     return (
       <div className="space-y-5">
         <header>
@@ -76,6 +73,15 @@ export const SystemScreen: React.FC<SystemScreenProps> = ({
           Diagnóstico de sensores, motor, red local ESP32 e indicadores físicos
         </p>
       </header>
+
+      {fuenteDatos === 'supabase' && errorSupabase && (
+        <div
+          role="alert"
+          className="rounded-xl bg-[#FFF8F8] border border-[#F1BABA] px-4 py-3 text-xs sm:text-sm text-[#9F2929]"
+        >
+          Error temporal de conexión con Supabase ({errorSupabase}). Reintentando automáticamente cada 2 s.
+        </div>
+      )}
 
       {/* Estado general del sistema */}
       <section

@@ -254,7 +254,17 @@ export async function obtenerDatosComederoSupabase(): Promise<ResultadoConsultaS
     throw new Error(`No se pudo consultar Supabase: ${error.message}`);
   }
 
-  const registros = (data ?? []) as RegistroComederoRow[];
+  const registros = ((data ?? []) as RegistroComederoRow[])
+    .slice()
+    .sort((a, b) => {
+      const timeA = Date.parse(a.created_at);
+      const timeB = Date.parse(b.created_at);
+      if (Number.isNaN(timeA) && Number.isNaN(timeB)) return 0;
+      if (Number.isNaN(timeA)) return 1;
+      if (Number.isNaN(timeB)) return -1;
+      return timeB - timeA;
+    });
+
   if (registros.length === 0) {
     return {
       estado: null,
